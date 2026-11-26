@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 prefix=wal-local-$$
-image=wal-pilot-local:16-alpine
+image=${IMAGE:-wal-pilot-local:16-alpine}
 source_container=$prefix-source
 restore_container=$prefix-restore
 repo_volume=$prefix-repo
@@ -45,8 +45,10 @@ docker run --rm --network none --user postgres -v "$repo_volume:/repo:ro" \
 docker run -d --name "$restore_container" --network none --memory 512m \
     -v "$repo_volume:/repo:ro" -v "$restore_volume:/var/lib/postgresql/data" \
     -e PGBACKREST_REPO1_PATH=/repo "$image" postgres -c archive_mode=off >/dev/null
+# Hot standby accepts connections before the promotion, wait until recovery has ended
 for _ in $(seq 60); do
-    if docker exec "$restore_container" pg_isready -q -h 127.0.0.1 -U postgres; then break; fi
+    [[ $(docker exec --user postgres "$restore_container" psql -XAt -U postgres -d postgres \
+        -c 'SELECT pg_is_in_recovery()' 2>/dev/null) == f ]] && break
     sleep 1
 done
 restored=$(docker exec --user postgres "$restore_container" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d postgres \

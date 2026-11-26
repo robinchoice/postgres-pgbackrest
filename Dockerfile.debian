@@ -1,0 +1,7 @@
+FROM postgres:16@sha256:07abc3f43c9395b0bdbbab36bc25ddb0e8d83cd4fcafb5fb7d6abe14ff156dd8
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends pgbackrest ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /etc/pgbackrest \
+    && chown postgres:postgres /etc/pgbackrest
+COPY --chmod=644 pgbackrest.conf /etc/pgbackrest/pgbackrest.conf
